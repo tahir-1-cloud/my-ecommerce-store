@@ -58,9 +58,12 @@ namespace Ecommerce.Application.Interfaces
                 Guid userId,
                 CancellationToken cancellationToken = default);
 
-                    Task<CustomerProfileDto?> UpdateProfileAsync(
-                        Guid userId,
-                        UpdateCustomerProfileDto request,
-                        CancellationToken cancellationToken = default);
+        Task<CustomerProfileDto?> UpdateProfileAsync(
+            Guid userId,
+            UpdateCustomerProfileDto request,
+            CancellationToken cancellationToken = default);
+
+     
+
     }
 }

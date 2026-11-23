@@ -13,24 +13,16 @@ import {
   User,
 } from "lucide-react";
 
-import Modal from "@/app/admin/components/ui/Modal";
 import Button from "@/app/admin/components/ui/Button";
-import Loader from "@/app/admin/components/ui/Loader";
 import { Select, Textarea } from "@/app/admin/components/ui/Field";
 import OrderStatusBadge, {
   getStatusNumber,
   orderStatusLabels,
 } from "@/app/admin/components/ui/OrderStatusBadge";
-
-
-
 import type { AdminOrder, AdminOrderAddress } from "@/types/orders";
 
-type OrderDetailsModalProps = {
-  order: AdminOrder | null;
-  loading: boolean;
-  error: string | null;
-  onClose: () => void;
+type OrderContentProps = {
+  order: AdminOrder;
   onUpdateStatus: (status: number, note: string) => Promise<void>;
 };
 
@@ -114,13 +106,7 @@ function AddressBlock({ address }: { address: AdminOrderAddress | null }) {
   );
 }
 
-function OrderContent({
-  order,
-  onUpdateStatus,
-}: {
-  order: AdminOrder;
-  onUpdateStatus: OrderDetailsModalProps["onUpdateStatus"];
-}) {
+export function OrderContent({ order, onUpdateStatus }: OrderContentProps) {
   const currentStatus = getStatusNumber(order.status);
 
   const [newStatus, setNewStatus] = useState(
@@ -458,49 +444,4 @@ function OrderContent({
   );
 }
 
-export default function OrderDetailsModal({
-  order,
-  loading,
-  error,
-  onClose,
-  onUpdateStatus,
-}: OrderDetailsModalProps) {
-  return (
-    <Modal
-      title="Order Details"
-      description="Review the order and update its status."
-      icon={<ReceiptText size={19} strokeWidth={1.9} />}
-      size="xl"
-      onClose={onClose}
-      closeDisabled={loading}
-    >
-      <div className="max-h-[70vh] overflow-y-auto p-5 sm:p-6">
-        {loading ? (
-          <div className="flex min-h-72 items-center justify-center">
-            <Loader size="md" />
-          </div>
-        ) : error ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-          >
-            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-            {error}
-          </div>
-        ) : order ? (
-          <OrderContent
-            key={`${order.id}-${order.status}`}
-            order={order}
-            onUpdateStatus={onUpdateStatus}
-          />
-        ) : null}
-      </div>
-
-      <div className="flex justify-end border-t border-slate-100 bg-slate-50/60 px-6 py-4">
-        <Button variant="secondary" onClick={onClose} disabled={loading}>
-          Close
-        </Button>
-      </div>
-    </Modal>
-  );
-}
+export default OrderContent;

@@ -8,6 +8,8 @@ import type {
   UpdateAdminOrderStatusRequest,
 } from "@/types/orders";
 
+import type { CustomerdataResponse } from "@/types/customer";
+
 export const adminOrderService = {
   getAll: (
     page: number = 1,
@@ -54,4 +56,8 @@ export const adminOrderService = {
         body: JSON.stringify(data),
       }
     ),
+
+    //show all customers to admin
+
+   getAllCustomers: () =>apiRequest<CustomerdataResponse>("admin/customers/AllCustomers"),
 };

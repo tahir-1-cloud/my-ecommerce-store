@@ -485,22 +485,8 @@ namespace Ecommerce.Infrastructure.Repositories
             };
         }
 
-        //private static CustomerAddressDto MapAddress(CustomerAddress address)
-        //{
-        //    return new CustomerAddressDto
-        //    {
-        //        Id = address.Id,
-        //        Type = address.Type.ToString(),
-        //        FullName = address.FullName,
-        //        PhoneNumber = address.PhoneNumber,
-        //        AddressLine1 = address.AddressLine1,
-        //        AddressLine2 = address.AddressLine2,
-        //        City = address.City,
-        //        State = address.State,
-        //        PostalCode = address.PostalCode,
-        //        Country = address.Country,
-        //        IsDefault = address.IsDefault
-        //    };
-        //}
+
+
+
     }
 }

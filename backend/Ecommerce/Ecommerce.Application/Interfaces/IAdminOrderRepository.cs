@@ -1,4 +1,5 @@
-﻿using Ecommerce.Application.DTOs.Orders;
+﻿using Ecommerce.Application.DTOs.Customer;
+using Ecommerce.Application.DTOs.Orders;
 using Ecommerce.Domain.Enum;
 using System;
 using System.Collections.Generic;
@@ -27,6 +28,9 @@ namespace Ecommerce.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         Task<AdminOrderSummaryDto> GetSummaryAsync(
+            CancellationToken cancellationToken = default);
+
+        Task<List<CustomerListDto>> GetAllCustomers(string? search,
             CancellationToken cancellationToken = default);
     }
 }

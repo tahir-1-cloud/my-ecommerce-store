@@ -1,4 +1,5 @@
 ﻿
+using Ecommerce.Application.DTOs.Customer;
 using Ecommerce.Application.DTOs.Orders;
 using Ecommerce.Application.Interfaces;
 using Ecommerce.Domain.Entities;
@@ -275,5 +276,71 @@ namespace Ecommerce.Infrastructure.Repositories
                         cancellationToken) ?? 0
             };
         }
+
+
+     public async Task<List<CustomerListDto>> GetAllCustomers(
+     string? search,
+     CancellationToken cancellationToken = default)
+        {
+            var query = _context.Users
+                .AsNoTracking()
+                .Where(user => _context.UserRoles.Any(userRole =>
+                    userRole.UserId == user.Id &&
+                    _context.Roles.Any(role =>
+                        role.Id == userRole.RoleId &&
+                        role.Name == "Customer")));
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                search = search.Trim();
+
+                query = query.Where(user =>
+                    user.FirstName.Contains(search) ||
+                    user.LastName.Contains(search) ||
+                    (user.Email != null && user.Email.Contains(search)) ||
+                    _context.OrderAddresses.Any(address =>
+                        address.Order.UserId == user.Id &&
+                        address.PhoneNumber.Contains(search)));
+            }
+
+            return await query
+                .OrderBy(user => user.FirstName)
+                .ThenBy(user => user.LastName)
+                .Select(user => new CustomerListDto
+                {
+                    Id = user.Id,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                    FullName = user.FirstName + " " + user.LastName,
+                    Email = user.Email ?? string.Empty,
+
+                    PhoneNumber = _context.OrderAddresses
+                        .Where(address =>
+                            address.Order.UserId == user.Id &&
+                            address.Type == AddressType.Shipping)
+                        .OrderByDescending(address => address.Order.CreatedAt)
+                        .Select(address => address.PhoneNumber)
+                        .FirstOrDefault()
+                        ?? _context.OrderAddresses
+                            .Where(address =>
+                                address.Order.UserId == user.Id &&
+                                address.Type == AddressType.Billing)
+                            .OrderByDescending(address => address.Order.CreatedAt)
+                            .Select(address => address.PhoneNumber)
+                            .FirstOrDefault()
+                        ?? string.Empty,
+
+                    TotalOrders = _context.Orders.Count(order =>
+                        order.UserId == user.Id),
+
+                    OrderIds = _context.Orders
+                            .Where(order => order.UserId == user.Id)
+                            .OrderByDescending(order => order.CreatedAt)
+                            .Select(order => order.Id)
+                            .ToList()
+                })
+                .ToListAsync(cancellationToken);
+        }
+
     }
 }

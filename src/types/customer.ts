@@ -143,3 +143,20 @@ export interface CustomerOrderTracking {
   currentStatus: string;
   history: OrderTrackingHistory[];
 }
+
+//List of Customers to show admin
+
+export interface CustomerListResponse {
+  id: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  totalOrders: number;
+  orderIds: number[];
+}
+
+export interface CustomerdataResponse {
+  data: CustomerListResponse[];
+}
