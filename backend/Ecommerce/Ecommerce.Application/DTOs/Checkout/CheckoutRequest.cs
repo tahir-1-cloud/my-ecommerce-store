@@ -18,6 +18,10 @@ namespace Ecommerce.Application.DTOs.Checkout
         public int Quantity { get; set; } = 1;
 
 
+        public string PaymentIntentId { get; set; } = string.Empty;
+
+        public string CheckoutAttemptId { get; set; } = string.Empty;
+
         // Sirf guest user ke liye required
         public RegisterRequest? GuestAccount { get; set; }
         public AddressRequest ShippingAddress { get; set; } = new();

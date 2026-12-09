@@ -25,28 +25,37 @@ export interface GuestCartItemRequest {
 }
 
 export interface CheckoutRequest {
+  // Keep your existing properties.
   mode: CheckoutMode;
-  productVariantId?: number | null;
   quantity: number;
-
-  guestAccount?: GuestAccountRequest | null;
-
+  productVariantId: number | null;
+  guestAccount: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  } | null;
+  guestCartItems?: {
+    productVariantId: number;
+    quantity: number;
+  }[];
   shippingAddress: AddressRequest;
-  billingAddress?: AddressRequest | null;
-
+  billingAddress: AddressRequest;
   saveAddress: boolean;
 
-  guestCartItems?: GuestCartItemRequest[];
+  paymentIntentId: string;
+  checkoutAttemptId: string;
 }
 
 export interface CheckoutPreviewRequest {
   mode: CheckoutMode;
   productVariantId?: number;
-  quantity: number;
+  quantity?: number;
   guestCartItems?: {
     productVariantId: number;
     quantity: number;
   }[];
+  checkoutAttemptId?: string;
 }
 
 export interface CheckoutItem {
@@ -98,6 +107,17 @@ export interface CheckoutAuthResponse {
 }
 
 export interface PlaceOrderResponse {
+  order: OrderResponse;
+  authentication: CheckoutAuthResponse | null;
+}
+
+
+export interface StripePaymentIntentResponse {
+  paymentIntentId: string;
+  clientSecret: string;
+}
+
+export interface CardOrderResponse {
   order: OrderResponse;
   authentication: CheckoutAuthResponse | null;
 }

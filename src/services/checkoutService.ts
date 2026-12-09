@@ -5,6 +5,8 @@ import type {
   CheckoutRequest,
   CheckoutResponse,
   PlaceOrderResponse,
+  CardOrderResponse,
+  StripePaymentIntentResponse,
 } from "@/types/checkout";
 
 interface ApiResponse<T> {
@@ -39,4 +41,31 @@ getPreview: async (data: CheckoutPreviewRequest) => {
 
     return response.data;
   },
+
+
+prepareCardPayment: async (data: CheckoutPreviewRequest) => {
+  const response = await apiRequest<
+    ApiResponse<{
+      paymentIntent: StripePaymentIntentResponse;
+    }>
+  >(`${endpoint}/prepare-card-payment`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+  return response.data;
+},
+
+createCardOrder: async (data: CheckoutRequest) => {
+  const response = await apiRequest<ApiResponse<CardOrderResponse>>(
+    `${endpoint}/card-orders`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  );
+
+  return response.data;
+},
+
 };

@@ -119,7 +119,7 @@ namespace Ecommerce.Infrastructure.Repositories
 
             var result = order.Adapt<AdminOrderDto>();
 
-
+            result.CustomerId = order.UserId;
             // Customer information
             result.CustomerName = $"{user.FirstName} {user.LastName}".Trim();
             result.CustomerEmail = user.Email ?? string.Empty;
@@ -177,9 +177,6 @@ namespace Ecommerce.Infrastructure.Repositories
 
             return result;
 
-
-
-           
         }
 
         // Update order status

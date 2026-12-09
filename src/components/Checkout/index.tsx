@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Breadcrumb from "../Common/Breadcrumb";
 import Login from "./Login";
 import Shipping from "./Shipping";
 import ShippingMethod from "./ShippingMethod";
-import PaymentMethod from "./PaymentMethod";
+import PaymentMethod, {type PaymentMethodType,type StripePaymentHandler,} from "./PaymentMethod";
 import Coupon from "./Coupon";
 import Billing, { type AddressForm } from "./Billing";
+
 import {
   AddressEditFields,
   SavedAddressList,
@@ -35,6 +36,7 @@ import type {
   CheckoutRequest,
   AddressRequest,
   OrderResponse,
+  CheckoutPreviewRequest,
 } from "@/types/checkout";
 import type { CustomerAddress, CustomerProfile } from "@/types/customer";
 
@@ -139,9 +141,16 @@ const Checkout = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [summaryOpen, setSummaryOpen] = useState(false);
-
   const [placedOrder, setPlacedOrder] = useState<OrderResponse | null>(null);
+ const [paymentMethod, setPaymentMethod] =useState<PaymentMethodType>("COD");
 
+const [clientSecret, setClientSecret] = useState<string | null>(null);
+const [cardOrder, setCardOrder] = useState<OrderResponse | null>(null);
+
+const [paymentCompleted, setPaymentCompleted] = useState(false);
+const [paymentProcessing, setPaymentProcessing] = useState(false);
+
+const [stripePaymentHandler, setStripePaymentHandler] = useState<StripePaymentHandler | null>(null);
   // Logged-in customer
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [customerName, setCustomerName] = useState("");
@@ -159,7 +168,11 @@ const Checkout = () => {
     useState<SavedSelection>(null);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
 
+  const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+const [checkoutAttemptId, setCheckoutAttemptId] = useState<string | null>(null);
+const [isPreparingCard, setIsPreparingCard] = useState(false);
   
+
 
   /* ---------- Customer data ---------- */
 
@@ -523,116 +536,400 @@ const Checkout = () => {
 
   /* ---------- Place order ---------- */
 
-  const handlePlaceOrder = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
+const buildCheckoutRequest = (): CheckoutRequest | null => {
+  if (!preview || preview.items.length === 0) {
+    toast.error("No checkout items found.");
+    return null;
+  }
 
-    if (!preview || preview.items.length === 0) {
-      toast.error("No checkout items found.");
-      return;
-    }
+  if (!isGuest && shippingMode !== "saved") {
+    toast.error("Please save or cancel your address changes first.");
+    return null;
+  }
 
-    if (!isGuest && shippingMode !== "saved") {
-      toast.error("Please save or cancel your address changes first.");
-      return;
-    }
+  if (!isGuest && !customerPhone.trim()) {
+    toast.error("Please add a phone number to your customer profile.");
+    return null;
+  }
 
-    if (!isGuest && !customerPhone.trim()) {
-      toast.error("Please add a phone number to your customer profile.");
-      return;
-    }
+  if (!shippingAddress.email.trim()) {
+    toast.error("Please enter your email address.");
+    return null;
+  }
 
-    if (!shippingAddress.email.trim()) {
-      toast.error("Please enter your email address.");
-      return;
-    }
-
-    if (
+  if (
+    isGuest
+      ? !hasRequiredAddress(shippingAddress)
+      : !hasRequiredAddressFields(shippingAddress)
+  ) {
+    toast.error(
       isGuest
-        ? !hasRequiredAddress(shippingAddress)
-        : !hasRequiredAddressFields(shippingAddress)
-    ) {
-      toast.error(
-        isGuest
-          ? "Please complete all required shipping fields."
-          : "Please add your delivery address."
-      );
-      return;
-    }
+        ? "Please complete all required shipping fields."
+        : "Please add your delivery address."
+    );
+    return null;
+  }
 
-    if (
-      !billingSameAsShipping &&
-      (isGuest
-        ? !hasRequiredAddress(billingAddress)
-        : !hasRequiredAddressFields(billingAddress))
-    ) {
-      toast.error("Please complete all required billing fields.");
-      return;
-    }
+  if (
+    !billingSameAsShipping &&
+    (isGuest
+      ? !hasRequiredAddress(billingAddress)
+      : !hasRequiredAddressFields(billingAddress))
+  ) {
+    toast.error("Please complete all required billing fields.");
+    return null;
+  }
 
-    if (isGuest && !guestPassword.trim()) {
-      toast.error("Please enter a password to create your account.");
-      return;
-    }
+  if (isGuest && !guestPassword.trim()) {
+    toast.error("Please enter a password to create your account.");
+    return null;
+  }
 
-    const shippingRequest: AddressRequest = isGuest
-      ? mapAddress(shippingAddress)
+  const shippingRequest: AddressRequest = isGuest
+    ? mapAddress(shippingAddress)
+    : {
+        ...mapAddress(shippingAddress),
+        fullName: customerName,
+        phoneNumber: customerPhone,
+      };
+
+  const billingRequest: AddressRequest = billingSameAsShipping
+    ? shippingRequest
+    : isGuest
+      ? mapAddress(billingAddress)
       : {
-          ...mapAddress(shippingAddress),
+          ...mapAddress(billingAddress),
           fullName: customerName,
           phoneNumber: customerPhone,
         };
 
-    const billingRequest: AddressRequest = billingSameAsShipping
-      ? shippingRequest
-      : isGuest
-        ? mapAddress(billingAddress)
-        : {
-            ...mapAddress(billingAddress),
-            fullName: customerName,
-            phoneNumber: customerPhone,
-          };
+  const enteredNewShipping = isGuest;
 
-    // Naya address enter hua ho tabhi save ho (saved address duplicate na bane)
-    const enteredNewShipping = isGuest;
-    const enteredNewBilling =
-      !billingSameAsShipping &&
-      (savedBilling.length === 0 || selectedBillingId === "new");
+  const enteredNewBilling =
+    !billingSameAsShipping &&
+    (savedBilling.length === 0 || selectedBillingId === "new");
 
-    const request: CheckoutRequest = {
-      mode: checkoutMode,
-      quantity: checkoutMode === "BuyNow" ? preview.items[0].quantity : 1,
+  const request: CheckoutRequest = {
+    mode: checkoutMode,
 
-      productVariantId:
-        checkoutMode === "BuyNow" ? preview.items[0].productVariantId : null,
+    quantity:
+      checkoutMode === "BuyNow" ? preview.items[0].quantity : 1,
 
-      guestAccount: isGuest
-        ? {
-            firstName: shippingAddress.firstName.trim(),
-            lastName: shippingAddress.lastName.trim(),
-            email: shippingAddress.email.trim(),
-            password: guestPassword,
-          }
+    productVariantId:
+      checkoutMode === "BuyNow"
+        ? preview.items[0].productVariantId
         : null,
 
-      guestCartItems:
-          checkoutMode === "Cart"
-            ? cartItems.map((item) => ({
-                productVariantId: item.productVariantId,
-                quantity: item.quantity,
-              }))
-            : undefined,
+    guestAccount: isGuest
+      ? {
+          firstName: shippingAddress.firstName.trim(),
+          lastName: shippingAddress.lastName.trim(),
+          email: shippingAddress.email.trim(),
+          password: guestPassword,
+        }
+      : null,
 
-      shippingAddress: shippingRequest,
-      billingAddress: billingRequest,
+    guestCartItems:
+      checkoutMode === "Cart"
+        ? cartItems.map((item) => ({
+            productVariantId: item.productVariantId,
+            quantity: item.quantity,
+          }))
+        : undefined,
 
-      saveAddress: enteredNewShipping || enteredNewBilling,
-    };
+    shippingAddress: shippingRequest,
+    billingAddress: billingRequest,
 
-    try {
-      setIsSubmitting(true);
+    saveAddress: enteredNewShipping || enteredNewBilling,
+    paymentIntentId: paymentIntentId ?? "",
+    checkoutAttemptId: checkoutAttemptId ?? "",
+  };
 
+  return request;
+};
+
+// const handlePaymentMethodChange = async (
+//   method: PaymentMethodType
+// ) => {
+//   if (isSubmitting) return;
+
+//   if (method === "COD") {
+//     setPaymentMethod("COD");
+
+//     setClientSecret(null);
+//     setCardOrder(null);
+//     setPaymentCompleted(false);
+//     setPaymentProcessing(false);
+//     setStripePaymentHandler(null);
+
+//     return;
+//   }
+
+//   setPaymentMethod("Card");
+
+//   // Already created PaymentIntent ko dobara create nahi karna.
+//   if (clientSecret && cardOrder) return;
+
+//   const request = buildCheckoutRequest();
+
+//   if (!request) {
+//     // Details complete karne ke baad Card dobara select kar sakta hai.
+//     setPaymentMethod("COD");
+//     return;
+//   }
+
+//   try {
+//     setIsSubmitting(true);
+
+//     const result = await checkoutService.createCardOrder(request);
+
+//     if (!result.paymentIntent?.clientSecret) {
+//       throw new Error("Stripe client secret was not returned.");
+//     }
+
+//     if (result.authentication) {
+//       saveAuthSession(result.authentication);
+//       setIsGuest(false);
+
+//       try {
+//         const [profile, addresses] = await Promise.all([
+//           customerService.getProfile(),
+//           customerService.getAddresses(),
+//         ]);
+
+//         applyCustomer(profile, addresses);
+//       } catch {
+//         toast.error(
+//           "Account created, but customer details could not be refreshed."
+//         );
+//       }
+//     }
+
+//     setCardOrder(result.order);
+//     setClientSecret(result.paymentIntent.clientSecret);
+
+//     setPaymentCompleted(false);
+//     setPaymentProcessing(false);
+
+//     toast.success("Secure card form is ready.");
+//   } catch (err) {
+//     setPaymentMethod("COD");
+
+//     toast.error(
+//       err instanceof Error
+//         ? err.message
+//         : "Unable to prepare card payment."
+//     );
+//   } finally {
+//     setIsSubmitting(false);
+//   }
+// };
+
+
+const handlePaymentMethodChange = async (method: PaymentMethodType) => {
+  if (isSubmitting || isPreparingCard) return;
+
+  setPaymentMethod(method);
+
+  if (method === "COD") {
+    setClientSecret(null);
+    setPaymentIntentId(null);
+    setCheckoutAttemptId(null);
+    setCardOrder(null);
+    setPaymentCompleted(false);
+    setPaymentProcessing(false);
+    setStripePaymentHandler(null);
+    return;
+  }
+
+  // Reuse existing prepared PaymentIntent.
+  if (clientSecret && paymentIntentId && checkoutAttemptId) {
+    return;
+  }
+
+  if (!preview || preview.items.length === 0) {
+    toast.error("Checkout items are not available.");
+    setPaymentMethod("COD");
+    return;
+  }
+
+  const attemptId = crypto.randomUUID();
+
+  const prepareRequest: CheckoutPreviewRequest = {
+    mode: checkoutMode,
+    ...(checkoutMode === "BuyNow" && {
+      productVariantId: preview.items[0].productVariantId,
+      quantity: preview.items[0].quantity,
+    }),
+    ...(checkoutMode === "Cart" && {
+      guestCartItems: cartItems.map((item) => ({
+        productVariantId: item.productVariantId,
+        quantity: item.quantity,
+      })),
+    }),
+    checkoutAttemptId: attemptId,
+  };
+
+  setIsPreparingCard(true);
+
+  try {
+    const result =
+      await checkoutService.prepareCardPayment(prepareRequest);
+
+    if (
+      !result.paymentIntent?.clientSecret ||
+      !result.paymentIntent?.paymentIntentId
+    ) {
+      throw new Error("Stripe payment details were not returned.");
+    }
+
+    setCheckoutAttemptId(attemptId);
+    setPaymentIntentId(result.paymentIntent.paymentIntentId);
+    setClientSecret(result.paymentIntent.clientSecret);
+
+    setCardOrder(null);
+    setPaymentCompleted(false);
+    setPaymentProcessing(false);
+
+    // toast.success("Secure card form is ready.");
+  } catch (err) {
+    setCheckoutAttemptId(null);
+    setPaymentIntentId(null);
+    setClientSecret(null);
+    setPaymentMethod("COD");
+
+    toast.error(
+      err instanceof Error
+        ? err.message
+        : "Unable to prepare card payment."
+    );
+  } finally {
+    setIsPreparingCard(false);
+  }
+};
+
+const handlePlaceOrder = async (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
+
+  if (!preview || preview.items.length === 0) {
+    toast.error("No checkout items found.");
+    return;
+  }
+
+  if (!isGuest && shippingMode !== "saved") {
+    toast.error("Please save or cancel your address changes first.");
+    return;
+  }
+
+  if (!isGuest && !customerPhone.trim()) {
+    toast.error("Please add a phone number to your customer profile.");
+    return;
+  }
+
+  if (!shippingAddress.email.trim()) {
+    toast.error("Please enter your email address.");
+    return;
+  }
+
+  if (
+    isGuest
+      ? !hasRequiredAddress(shippingAddress)
+      : !hasRequiredAddressFields(shippingAddress)
+  ) {
+    toast.error(
+      isGuest
+        ? "Please complete all required shipping fields."
+        : "Please add your delivery address."
+    );
+    return;
+  }
+
+  if (
+    !billingSameAsShipping &&
+    (isGuest
+      ? !hasRequiredAddress(billingAddress)
+      : !hasRequiredAddressFields(billingAddress))
+  ) {
+    toast.error("Please complete all required billing fields.");
+    return;
+  }
+
+  if (isGuest && !guestPassword.trim()) {
+    toast.error("Please enter a password to create your account.");
+    return;
+  }
+
+  const shippingRequest: AddressRequest = isGuest
+    ? mapAddress(shippingAddress)
+    : {
+        ...mapAddress(shippingAddress),
+        fullName: customerName,
+        phoneNumber: customerPhone,
+      };
+
+  const billingRequest: AddressRequest = billingSameAsShipping
+    ? shippingRequest
+    : isGuest
+      ? mapAddress(billingAddress)
+      : {
+          ...mapAddress(billingAddress),
+          fullName: customerName,
+          phoneNumber: customerPhone,
+        };
+
+  // Naya address enter hua ho tabhi save ho.
+  const enteredNewShipping = isGuest;
+
+  const enteredNewBilling =
+    !billingSameAsShipping &&
+    (savedBilling.length === 0 || selectedBillingId === "new");
+
+  const request: CheckoutRequest = {
+    mode: checkoutMode,
+
+    quantity:
+      checkoutMode === "BuyNow" ? preview.items[0].quantity : 1,
+
+    productVariantId:
+      checkoutMode === "BuyNow"
+        ? preview.items[0].productVariantId
+        : null,
+
+    guestAccount: isGuest
+      ? {
+          firstName: shippingAddress.firstName.trim(),
+          lastName: shippingAddress.lastName.trim(),
+          email: shippingAddress.email.trim(),
+          password: guestPassword,
+        }
+      : null,
+
+    guestCartItems:
+      checkoutMode === "Cart"
+        ? cartItems.map((item) => ({
+            productVariantId: item.productVariantId,
+            quantity: item.quantity,
+          }))
+        : undefined,
+
+    shippingAddress: shippingRequest,
+    billingAddress: billingRequest,
+
+    saveAddress: enteredNewShipping || enteredNewBilling,
+      // Add these:
+  paymentIntentId: paymentIntentId ?? "",
+  checkoutAttemptId: checkoutAttemptId ?? "",
+  };
+
+  try {
+    setIsSubmitting(true);
+
+    // ----------------------------------
+    // Cash on Delivery - Existing Flow
+    // ----------------------------------
+    if (paymentMethod === "COD") {
       const result = await checkoutService.placeOrder(request);
 
       if (result.authentication) {
@@ -645,15 +942,128 @@ const Checkout = () => {
       }
 
       setPlacedOrder(result.order);
+
       toast.success("Order placed successfully!");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Unable to place your order."
-      );
-    } finally {
-      setIsSubmitting(false);
+      return;
     }
-  };
+
+    // ----------------------------------
+    // Card Payment - Create Order First
+    // ----------------------------------
+// ----------------------------------
+// Card Payment - Single Click Flow
+// ----------------------------------
+
+if (paymentCompleted) {
+  toast.error("Payment has already been completed.");
+  return;
+}
+
+if (paymentProcessing) {
+  toast.error("Your payment is still processing. Please wait.");
+  return;
+}
+
+if (!clientSecret || !paymentIntentId || !checkoutAttemptId) {
+  toast.error("Please select Card payment and wait for the secure card form.");
+  return;
+}
+
+if (!stripePaymentHandler) {
+  toast.error("Stripe payment form is not ready yet.");
+  return;
+}
+
+// STEP 1: Validate card details BEFORE creating order.
+const isCardValid = await stripePaymentHandler.validate();
+
+if (!isCardValid) {
+  return;
+}
+
+// STEP 2: Create order only if it does not already exist.
+// Existing pending order is reused when retrying a failed payment.
+let orderToPay = cardOrder;
+
+if (!orderToPay) {
+  const result = await checkoutService.createCardOrder(request);
+
+  orderToPay = result.order;
+  setCardOrder(result.order);
+
+  if (result.authentication) {
+    saveAuthSession(result.authentication);
+    setIsGuest(false);
+
+    try {
+      const [profile, addresses] = await Promise.all([
+        customerService.getProfile(),
+        customerService.getAddresses(),
+      ]);
+
+      applyCustomer(profile, addresses);
+    } catch {
+      toast.error(
+        "Account created, but customer details could not be refreshed."
+      );
+    }
+  }
+}
+
+// STEP 3: Confirm Stripe payment.
+const paymentResult = await stripePaymentHandler.confirm();
+
+if (paymentResult === "succeeded") {
+  if (checkoutMode === "Cart") {
+    dispatch(removeAllItemsFromCart());
+  }
+
+  setPlacedOrder(orderToPay);
+
+  toast.success("Payment successful. Your order has been submitted!");
+  return;
+}
+
+if (paymentResult === "processing") {
+  toast("Your payment is processing. Please wait for confirmation.", {
+    icon: "⏳",
+  });
+  return;
+}
+
+// Failed payment:
+// Keep the pending order and Stripe form available for retry.
+
+    // Failed payment: Stripe form remains available for retry.
+  } catch (err) {
+    toast.error(
+      err instanceof Error
+        ? err.message
+        : "Unable to place your order."
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
+
+const handleStripePaymentSuccess = useCallback(() => {
+  setPaymentCompleted(true);
+  setPaymentProcessing(false);
+}, []);
+
+const handleStripePaymentProcessing = useCallback(() => {
+  setPaymentProcessing(true);
+}, []);
+
+const handleRegisterPaymentHandler = useCallback(
+  (handler: StripePaymentHandler | null) => {
+    setStripePaymentHandler(() =>
+      handler ? handler : null
+    );
+  },
+  []
+);
 
   const subtotal = preview?.subtotal ?? 0;
   const shippingFee = preview?.shippingAmount ?? 0;
@@ -661,13 +1071,28 @@ const Checkout = () => {
   const tax = preview?.taxAmount ?? 0;
   const grandTotal = preview?.totalAmount ?? 0;
 
-  const canSubmit =
-    !isAuthLoading &&
-    !isLoading &&
-    !isSubmitting &&
-    !error &&
-    !!preview &&
-    preview.items.length > 0;
+const canSubmit =
+  !isAuthLoading &&
+  !isLoading &&
+  !isSubmitting &&
+  !isPreparingCard &&
+  !error &&
+  !!preview &&
+  preview.items.length > 0 &&
+  (
+    paymentMethod === "COD" ||
+    (
+      !!clientSecret &&
+      !!paymentIntentId &&
+      !!checkoutAttemptId &&
+      !paymentCompleted &&
+      !paymentProcessing &&
+      (
+        !cardOrder ||
+        !!stripePaymentHandler
+      )
+    )
+  );
 
   /* ---------- Order summary body (desktop aur mobile dono mein) ---------- */
 
@@ -1143,9 +1568,18 @@ const Checkout = () => {
 
                   <Coupon />
 
-                  <ShippingMethod />
-
-                  <PaymentMethod />
+              <ShippingMethod />
+               <PaymentMethod
+                  value={paymentMethod}
+                  onChange={handlePaymentMethodChange}
+                  clientSecret={clientSecret}
+                  amount={grandTotal}
+                  paymentCompleted={paymentCompleted}
+                  paymentProcessing={paymentProcessing}
+                  onPaymentSuccess={handleStripePaymentSuccess}
+                  onPaymentProcessing={handleStripePaymentProcessing}
+                  onRegisterPaymentHandler={handleRegisterPaymentHandler}
+                />
 
                   {/* Desktop button */}
                   <button
@@ -1153,14 +1587,16 @@ const Checkout = () => {
                     disabled={!canSubmit}
                     className="mt-7.5 hidden h-12 w-full items-center justify-center gap-2.5 rounded-lg bg-blue px-6 text-base font-semibold text-white duration-200 ease-out hover:bg-blue-dark disabled:cursor-not-allowed disabled:opacity-60 lg:flex"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <Spinner />
-                        Placing Order...
-                      </>
-                    ) : (
-                      <>Place Order · ${grandTotal.toFixed(2)}</>
-                    )}
+                {isSubmitting ? (
+                <>
+                  <Spinner />
+                  {paymentMethod === "Card"
+                    ? "Processing Payment..."
+                    : "Placing Order..."}
+                </>
+              ) : (
+                <>Place Order · ${grandTotal.toFixed(2)}</>
+              )}
                   </button>
 
                   <p className="mt-3 hidden text-center text-sm text-[#4B5563] lg:block">
@@ -1185,14 +1621,16 @@ const Checkout = () => {
                   disabled={!canSubmit}
                   className="flex h-12 flex-1 items-center justify-center gap-2.5 rounded-lg bg-blue px-5 text-base font-semibold text-white duration-200 ease-out hover:bg-blue-dark disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Spinner />
-                      Placing Order...
-                    </>
-                  ) : (
-                    "Place Order"
-                  )}
+             {isSubmitting ? (
+                <>
+                  <Spinner />
+                  {paymentMethod === "Card"
+                    ? "Processing Payment..."
+                    : "Placing Order..."}
+                </>
+              ) : (
+                "Place Order"
+              )}
                 </button>
               </div>
             </div>

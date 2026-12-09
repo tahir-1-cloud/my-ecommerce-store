@@ -48,6 +48,7 @@ export interface AdminOrderHistory {
 
 export interface AdminOrder {
   id: number;
+  customerId: string;
   orderNumber: string;
   customerName: string;
   customerEmail: string;

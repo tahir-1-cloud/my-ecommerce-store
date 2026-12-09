@@ -3,6 +3,7 @@ namespace Ecommerce.Application.DTOs.Orders
 {
     public class AdminOrderDto
     {
+        public Guid CustomerId { get; set; }
         public int Id { get; set; }
         public string OrderNumber { get; set; } = string.Empty;
 

@@ -24,6 +24,7 @@ import type { AdminOrder, AdminOrderAddress } from "@/types/orders";
 type OrderContentProps = {
   order: AdminOrder;
   onUpdateStatus: (status: number, note: string) => Promise<void>;
+  hideCustomer?: boolean;
 };
 
 const money = (value?: number) =>
@@ -106,7 +107,11 @@ function AddressBlock({ address }: { address: AdminOrderAddress | null }) {
   );
 }
 
-export function OrderContent({ order, onUpdateStatus }: OrderContentProps) {
+export function OrderContent({
+  order,
+  onUpdateStatus,
+  hideCustomer = false,
+}: OrderContentProps) {
   const currentStatus = getStatusNumber(order.status);
 
   const [newStatus, setNewStatus] = useState(
@@ -322,20 +327,22 @@ export function OrderContent({ order, onUpdateStatus }: OrderContentProps) {
 
         {/* Right */}
         <div className="space-y-5 lg:col-span-2">
-          <Card icon={User} title="Customer">
-            <p className="text-sm font-semibold text-slate-900">
-              {order.customerName || "—"}
-            </p>
-            <p className="break-all text-sm text-slate-600">
-              {order.customerEmail || "—"}
-            </p>
-            {order.customerPhone && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-                <Phone size={13} className="text-slate-400" />
-                {order.customerPhone}
+          {!hideCustomer && (
+            <Card icon={User} title="Customer">
+              <p className="text-sm font-semibold text-slate-900">
+                {order.customerName || "—"}
               </p>
-            )}
-          </Card>
+              <p className="break-all text-sm text-slate-600">
+                {order.customerEmail || "—"}
+              </p>
+              {order.customerPhone && (
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+                  <Phone size={13} className="text-slate-400" />
+                  {order.customerPhone}
+                </p>
+              )}
+            </Card>
+          )}
 
           <Card icon={MapPin} title="Shipping address">
             <AddressBlock address={shipping} />
