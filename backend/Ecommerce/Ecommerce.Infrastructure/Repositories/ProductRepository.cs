@@ -1,5 +1,6 @@
 ﻿using Ecommerce.Application.Interfaces;
 using Ecommerce.Domain.Entities;
+using Ecommerce.Domain.Enum;
 using Ecommerce.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -99,6 +100,53 @@ namespace Ecommerce.Infrastructure.Repositories
         {
             _context.Products.Remove(product);
             await _context.SaveChangesAsync(cancellationToken);
+        }
+
+
+        public async Task<IReadOnlyList<Product>> GetBestSellersAsync(CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+
+            var startDate = new DateTime(
+                now.Year,
+                now.Month,
+                1,
+                0, 0, 0,
+                DateTimeKind.Utc
+            );
+
+            var endDate = startDate.AddMonths(1);
+
+            var monthlySales = _context.OrderItems
+                .Where(oi =>
+                    oi.Order.CreatedAt >= startDate &&
+                    oi.Order.CreatedAt < endDate &&
+                    oi.Order.PaymentStatus == PaymentStatus.Paid &&
+                    oi.Order.Status != OrderStatus.Cancelled &&
+                    oi.Order.Status != OrderStatus.Returned
+                )
+                .GroupBy(oi => oi.ProductVariant.ProductId)
+                .Select(g => new
+                {
+                    ProductId = g.Key,
+                    TotalSold = g.Sum(x => x.Quantity)
+                });
+
+            var productsQuery =
+                from product in _context.Products
+                join sales in monthlySales
+                    on product.Id equals sales.ProductId
+                where product.IsActive
+                orderby sales.TotalSold descending
+                select product;
+
+            return await productsQuery
+                .AsNoTracking()
+                .Include(p => p.ProductCategories)
+                    .ThenInclude(pc => pc.Category)
+                .Include(p => p.Variants)
+                .Include(p => p.Images)
+                .ToListAsync(cancellationToken);
         }
     }
 }

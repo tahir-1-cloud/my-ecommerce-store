@@ -1,11 +1,9 @@
 
 "use client";
 
-import React from "react";
 import { Product } from "@/types/product";
 import { useModalContext } from "@/app/context/QuickViewModalContext";
 import { updateQuickView } from "@/redux/features/quickView-slice";
-import { addItemToCart } from "@/redux/features/cart-slice";
 import { toggleWishlistItem } from "@/redux/features/wishlist-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import Link from "next/link";
@@ -18,6 +16,7 @@ import {
   isInStock,
   toStoreItem,
 } from "@/lib/helper/productHelpers";
+
 import { useAddToCart } from "@/hooks/useAddToCart";
 
 const SingleListItem = ({ item }: { item: Product }) => {
@@ -40,10 +39,9 @@ const SingleListItem = ({ item }: { item: Product }) => {
     openModal();
   };
 
+  const { handleAddToCart, isInCart } = useAddToCart();
 
-const { handleAddToCart, isInCart } = useAddToCart();
-
-const added = isInCart(item.id);
+  const added = isInCart(item.id);
 
   const handleToggleWishlist = () => {
     dispatch(
@@ -53,6 +51,12 @@ const added = isInCart(item.id);
         quantity: 1,
       } as any)
     );
+  };
+
+  const handleCartClick = () => {
+    if (!inStock || added) return;
+
+    handleAddToCart(toStoreItem(item));
   };
 
   return (
@@ -80,6 +84,7 @@ const added = isInCart(item.id);
           )}
 
           <div className="absolute bottom-0 left-0 flex w-full translate-y-full items-center justify-center gap-2.5 pb-5 duration-200 ease-linear group-hover:translate-y-0">
+
             {/* Quick View */}
             <button
               type="button"
@@ -111,17 +116,24 @@ const added = isInCart(item.id);
             </button>
 
             {/* Add to Cart */}
-       <button
-          onClick={() => handleAddToCart(toStoreItem(item))}
-          disabled={added}
-          className={`inline-flex items-center justify-center w-full sm:w-44 h-11 rounded-md border text-sm font-medium whitespace-nowrap ease-out duration-200 ${
-            added
-              ? "bg-[#16a34a] text-white border-[#16a34a] cursor-default"
-              : "text-dark bg-gray-1 border-gray-3 hover:text-white hover:bg-blue hover:border-blue"
-          }`}
-        >
-          {added ? "✓ Added to Cart" : "Add to Cart"}
-        </button>
+            <button
+              type="button"
+              onClick={handleCartClick}
+              disabled={!inStock || added}
+              className={`inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-md border text-sm font-medium ease-out duration-200 sm:w-44 ${
+                !inStock
+                  ? "cursor-not-allowed border-gray-3 bg-gray-2 text-gray-4"
+                  : added
+                    ? "cursor-default border-[#16a34a] bg-[#16a34a] text-white"
+                    : "border-gray-3 bg-gray-1 text-dark hover:border-blue hover:bg-blue hover:text-white"
+              }`}
+            >
+              {!inStock
+                ? "Out of Stock"
+                : added
+                  ? "✓ Added to Cart"
+                  : "Add to Cart"}
+            </button>
 
             {/* Wishlist */}
             <button

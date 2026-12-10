@@ -1,11 +1,9 @@
 
 "use client";
 
-import React from "react";
 import { Product } from "@/types/product";
 import { useModalContext } from "@/app/context/QuickViewModalContext";
 import { updateQuickView } from "@/redux/features/quickView-slice";
-import { addItemToCart } from "@/redux/features/cart-slice";
 import { toggleWishlistItem } from "@/redux/features/wishlist-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import Link from "next/link";
@@ -15,6 +13,7 @@ import {
   formatPrice,
   getPriceInfo,
   getProductImage,
+  isInStock,
   toStoreItem,
 } from "@/lib/helper/productHelpers";
 
@@ -35,6 +34,8 @@ const SingleGridItem = ({ item }: { item: Product }) => {
     )
   );
 
+const inStock = isInStock(item);
+
   const handleQuickView = () => {
     dispatch(updateQuickView(toStoreItem(item) as any));
     openModal();
@@ -44,15 +45,21 @@ const { handleAddToCart, isInCart } = useAddToCart();
 
 const added = isInCart(item.id);
 
-  const handleToggleWishlist = () => {
-    dispatch(
-      toggleWishlistItem({
-        ...toStoreItem(item),
-        status: "available",
-        quantity: 1,
-      } as any)
-    );
-  };
+const handleToggleWishlist = () => {
+  dispatch(
+    toggleWishlistItem({
+      ...toStoreItem(item),
+      status: inStock ? "available" : "out-of-stock",
+      quantity: 1,
+    } as any)
+  );
+};
+
+const handleCartClick = () => {
+  if (!inStock || added) return;
+
+  handleAddToCart(toStoreItem(item));
+};
 
   return (
     <div className="group">
@@ -70,12 +77,20 @@ const added = isInCart(item.id);
             No image available
           </div>
         )}
-
-        {item.isFeatured && (
-          <span className="absolute left-3 top-3 rounded-full bg-blue px-3 py-1 text-xs font-medium text-white">
-            Featured
-          </span>
-        )}
+      {!inStock && (
+        <span className="absolute left-3 top-3 rounded-full bg-red px-3 py-1 text-xs font-medium text-white">
+          Out of Stock
+        </span>
+      )}
+      {item.isFeatured && (
+      <span
+        className={`absolute left-3 rounded-full bg-blue px-3 py-1 text-xs font-medium text-white ${
+          !inStock ? "top-12" : "top-3"
+        }`}
+      >
+        Featured
+      </span>
+    )}
 
         <div className="absolute bottom-0 left-0 flex w-full translate-y-full items-center justify-center gap-2.5 pb-5 duration-200 ease-linear group-hover:translate-y-0">
           {/* Quick View */}
@@ -109,17 +124,24 @@ const added = isInCart(item.id);
           </button>
 
           {/* Add to Cart */}
-          <button
-          onClick={() => handleAddToCart(toStoreItem(item))}
-          disabled={added}
-          className={`inline-flex items-center justify-center w-full sm:w-44 h-11 rounded-md border text-sm font-medium whitespace-nowrap ease-out duration-200 ${
-            added
-              ? "bg-[#16a34a] text-white border-[#16a34a] cursor-default"
-              : "text-dark bg-gray-1 border-gray-3 hover:text-white hover:bg-blue hover:border-blue"
-          }`}
-        >
-          {added ? "✓ Added to Cart" : "Add to Cart"}
-        </button>
+       <button
+          type="button"
+            onClick={handleCartClick}
+            disabled={!inStock || added}
+            className={`inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-md border text-sm font-medium duration-200 ease-out sm:w-44 ${
+              !inStock
+                ? "cursor-not-allowed border-gray-3 bg-gray-2 text-gray-4"
+                : added
+                  ? "cursor-default border-[#16a34a] bg-[#16a34a] text-white"
+                  : "border-gray-3 bg-gray-1 text-dark hover:border-blue hover:bg-blue hover:text-white"
+            }`}
+          >
+            {!inStock
+              ? "Out of Stock"
+              : added
+                ? "✓ Added to Cart"
+                : "Add to Cart"}
+          </button>
 
           {/* Wishlist */}
           <button

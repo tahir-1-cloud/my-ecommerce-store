@@ -13,13 +13,18 @@ export const getProductVariant = (item: Product): ProductVariant | null =>
 
 
 export const getPriceInfo = (item: Product) => {
-  const variant = getProductVariant(item);
+  const variant =
+    item.variants?.find((variant) => variant.isActive) ?? null;
+
   const price = variant?.price ?? null;
   const compare = variant?.compareAtPrice ?? null;
 
   return {
     price,
-    oldPrice: price !== null && compare !== null && compare > price ? compare : null,
+    oldPrice:
+      price !== null && compare !== null && compare > price
+        ? compare
+        : null,
   };
 };
 

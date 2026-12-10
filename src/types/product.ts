@@ -55,3 +55,8 @@ export interface ProductRequest {
   variants: ProductVariantRequest[];
   images: File[];
 }
+
+export interface BestSellersResponse {
+  status: boolean;
+  data: Product[];
+}

@@ -1,10 +1,11 @@
-﻿using System.Text.RegularExpressions;
-using Ecommerce.Application.DTOs.Products;
+﻿using Ecommerce.Application.DTOs.Products;
 using Ecommerce.Application.Interfaces;
 using Ecommerce.Domain.Entities;
 using Ecommerce.Infrastructure.Services;
+using Mapster;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.RegularExpressions;
 
 namespace Ecommerce.API.Controllers;
 
@@ -310,6 +311,20 @@ public class ProductsController : ControllerBase
             product, cancellationToken);
 
         return NoContent();
+    }
+    [HttpGet("best-sellers")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetBestSellers(CancellationToken cancellationToken)
+    {
+        var products = await _productRepository.GetBestSellersAsync(cancellationToken);
+
+        var response = products.Adapt<List<ProductResponse>>();
+
+        return Ok(new
+        {
+            status = true,
+            data = response
+        });
     }
 
     private static string? ValidateRequest(ProductRequest request)

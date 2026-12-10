@@ -23,5 +23,7 @@ namespace Ecommerce.Application.Interfaces
 
         Task DeleteAsync(Product product,CancellationToken cancellationToken = default);
 
+
+        Task<IReadOnlyList<Product>> GetBestSellersAsync(CancellationToken cancellationToken = default);
     }
 }

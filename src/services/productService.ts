@@ -3,6 +3,7 @@ import { apiRequest } from "@/lib/apiclient";
 import type {
   Product,
   ProductRequest,
+  BestSellersResponse
 } from "@/types/product";
 
 const endpoint = "products";
@@ -107,4 +108,10 @@ export const productService = {
     apiRequest<void>(`${endpoint}/${id}`, {
       method: "DELETE",
     }),
+
+    /**
+ * Get current month's best-selling products.
+ */
+getBestSellers: (): Promise<BestSellersResponse> =>
+  apiRequest<BestSellersResponse>(`${endpoint}/best-sellers`),
 };
