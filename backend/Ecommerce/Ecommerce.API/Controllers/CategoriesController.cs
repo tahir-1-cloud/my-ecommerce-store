@@ -94,7 +94,6 @@ public sealed class CategoriesController : ControllerBase
         // Save category to database.
         var category = new Category
         {
-            CreatedAt = DateTime.UtcNow,
             Name = name,
             Slug = slug,
             Description = Normalize(request.Description),

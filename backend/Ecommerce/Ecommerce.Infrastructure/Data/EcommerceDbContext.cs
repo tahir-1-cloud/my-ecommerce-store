@@ -1,4 +1,5 @@
-﻿using Ecommerce.Domain.Entities;
+﻿using Ecommerce.Domain.Common;
+using Ecommerce.Domain.Entities;
 using Ecommerce.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -189,5 +190,39 @@ public class EcommerceDbContext
 
         builder.Entity<RefreshToken>()
             .HasIndex(x => x.UserId);
+    }
+
+    public override Task<int> SaveChangesAsync(
+    CancellationToken cancellationToken = default)
+    {
+        ApplyAuditInformation();
+
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        ApplyAuditInformation();
+
+        return base.SaveChanges();
+    }
+
+    private void ApplyAuditInformation()
+    {
+        var currentTime = DateTime.UtcNow;
+
+        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = currentTime;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = currentTime;
+
+                entry.Property(x => x.CreatedAt).IsModified = false;
+            }
+        }
     }
 }

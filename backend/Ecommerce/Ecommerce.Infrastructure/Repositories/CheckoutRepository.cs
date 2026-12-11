@@ -167,7 +167,6 @@ public class CheckoutRepository : ICheckoutRepository
                 UserId = userId,
 
                 OrderNumber = $"ORD-{DateTime.UtcNow:yyMMdd}-{Guid.NewGuid():N}"[..18].ToUpper(),
-                CreatedAt = DateTime.UtcNow, 
                 Status = OrderStatus.Pending,
                 PaymentStatus = PaymentStatus.Pending,
                 PaymentMethod = PaymentMethod.CashOnDelivery,
@@ -226,7 +225,6 @@ public class CheckoutRepository : ICheckoutRepository
                     {
                         Status = OrderStatus.Pending,
                         Note = "Order placed.",
-                        CreatedAt = DateTime.UtcNow
                     }
                 }
             };
@@ -412,7 +410,6 @@ public class CheckoutRepository : ICheckoutRepository
             {
                 UserId = userId,
                 OrderNumber = orderNumber,
-                CreatedAt = DateTime.UtcNow,
                 Status = OrderStatus.Pending,
                 PaymentStatus = PaymentStatus.Pending,
                 PaymentMethod = PaymentMethod.Card,
@@ -474,7 +471,6 @@ public class CheckoutRepository : ICheckoutRepository
                 {
                     Status = OrderStatus.Pending,
                     Note = "Card payment order created. Awaiting payment.",
-                    CreatedAt = DateTime.UtcNow
                 }
             }
             };

@@ -193,7 +193,6 @@ namespace Ecommerce.Infrastructure.Identity
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
                 Token = RefreshTokenHasher.Hash(rawRefreshToken),
-                CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(
                     _jwtOptions.RefreshTokenExpirationDays)
             };
