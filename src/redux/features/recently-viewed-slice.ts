@@ -9,6 +9,7 @@ export type RecentlyViewedItem = {
   discountedPrice: number;
   quantity: number;
   status?: string;
+  inStock: boolean;
   imgs?: {
     thumbnails: string[];
     previews: string[];

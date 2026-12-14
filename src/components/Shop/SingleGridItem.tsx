@@ -8,6 +8,7 @@ import { toggleWishlistItem } from "@/redux/features/wishlist-slice";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import Link from "next/link";
 import Image from "next/image";
+import { useCartModalContext } from "@/app/context/CartSidebarModalContext";
 
 import {
   formatPrice,
@@ -20,6 +21,8 @@ import {
 import { useAddToCart } from "@/hooks/useAddToCart";
 
 const SingleGridItem = ({ item }: { item: Product }) => {
+ const { openCartModal } = useCartModalContext();
+
   const { openModal } = useModalContext();
   const dispatch = useAppDispatch();
 
@@ -56,7 +59,12 @@ const handleToggleWishlist = () => {
 };
 
 const handleCartClick = () => {
-  if (!inStock || added) return;
+  if (!inStock) return;
+
+    if (added) {
+    openCartModal();
+    return;
+  }
 
   handleAddToCart(toStoreItem(item));
 };
@@ -127,20 +135,20 @@ const handleCartClick = () => {
        <button
           type="button"
             onClick={handleCartClick}
-            disabled={!inStock || added}
+            disabled={!inStock }
             className={`inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-md border text-sm font-medium duration-200 ease-out sm:w-44 ${
               !inStock
                 ? "cursor-not-allowed border-gray-3 bg-gray-2 text-gray-4"
                 : added
-                  ? "cursor-default border-[#16a34a] bg-[#16a34a] text-white"
+                  ? "cursor-pointer  border-[#16a34a] bg-[#16a34a] text-white"
                   : "border-gray-3 bg-gray-1 text-dark hover:border-blue hover:bg-blue hover:text-white"
             }`}
           >
-            {!inStock
-              ? "Out of Stock"
-              : added
-                ? "✓ Added to Cart"
-                : "Add to Cart"}
+           {!inStock
+          ? "Out of Stock"
+          : added
+            ? "Go to Cart"
+            : "Add to Cart"}
           </button>
 
           {/* Wishlist */}

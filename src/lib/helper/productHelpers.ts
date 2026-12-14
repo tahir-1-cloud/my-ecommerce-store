@@ -27,9 +27,10 @@ export const getPriceInfo = (item: Product) => {
         : null,
   };
 };
-
-export const isInStock = (item: Product): boolean =>
-  item.variants?.some((variant) => variant.isActive && variant.stockQuantity > 0) ?? false;
+export const isInStock = (item?: Product | null): boolean =>
+  item?.variants?.some(
+    (variant) => variant.isActive && variant.stockQuantity > 0
+  ) ?? false;
 
 export const formatPrice = (value: number | null): string =>
   value === null
@@ -64,6 +65,7 @@ export const toStoreItem = (item: Product) => {
     discountedPrice: price,
     quantity: 1,
     reviews: 0,
+      inStock: !!variant,
     imgs: {
       thumbnails: image ? [image] : [],
       previews: image ? [image] : [],

@@ -1,7 +1,6 @@
 
 "use client";
 
-import React from "react";
 import Breadcrumb from "../Common/Breadcrumb";
 import { useAppDispatch, useAppSelector } from "@/redux/store";
 import { removeAllItemsFromWishlist } from "@/redux/features/wishlist-slice";

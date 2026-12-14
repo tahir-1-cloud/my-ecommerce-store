@@ -1,30 +1,45 @@
 import toast from "react-hot-toast";
 
 import { AppDispatch } from "@/redux/store";
-import { useDispatch, useSelector } from "react-redux";
-import type { RootState } from "@/redux/store";
+import { useDispatch } from "react-redux";
 import { useAddToCart } from "@/hooks/useAddToCart";
 
 import { removeItemFromWishlist } from "@/redux/features/wishlist-slice";
-import { addItemToCart } from "@/redux/features/cart-slice";
+
+import { useCartModalContext } from "@/app/context/CartSidebarModalContext";
+
 
 import Image from "next/image";
+import { isInStock } from "@/lib/helper/productHelpers";
 
 const SingleItem = ({ item }) => {
+
+  const { openCartModal } = useCartModalContext();
   const dispatch = useDispatch<AppDispatch>();
 
   const { handleAddToCart, isInCart } = useAddToCart();
-  const added = isInCart(item.id);
+
 
   const handleRemoveFromWishlist = () => {
     dispatch(removeItemFromWishlist(item.id));
   };
 
-  const cartItems = useSelector(
-    (state: RootState) => state.cartReducer.items
-  );
+const added = isInCart(item.id);
+const inStock = item.inStock ?? false;
 
+const handleCartClick = () => {
+  if (!inStock) {
+    toast.error("This product is currently out of stock.");
+    return;
+  }
 
+  if (added) {
+    openCartModal();
+    return;
+  }
+
+  handleAddToCart(item);
+};
 
 
   return (
@@ -80,16 +95,19 @@ const SingleItem = ({ item }) => {
 
       <div className="min-w-[150px] flex justify-end">
         <button
-            onClick={() => handleAddToCart((item))}
-            disabled={added}
-            className={`inline-flex items-center justify-center w-full sm:w-44 h-11 rounded-md border text-sm font-medium whitespace-nowrap ease-out duration-200 ${
-              added
-                ? "bg-[#16a34a] text-white border-[#16a34a] cursor-default"
+          type="button"
+          onClick={handleCartClick}
+          disabled={!inStock}
+          className={`inline-flex items-center justify-center w-full sm:w-44 h-11 rounded-md border text-sm font-medium whitespace-nowrap ease-out duration-200 ${
+            !inStock
+              ? "cursor-not-allowed bg-gray-3 text-gray-4 border-gray-3"
+              : added
+                ? "bg-[#16a34a] text-white border-[#16a34a] cursor-pointer"
                 : "text-dark bg-gray-1 border-gray-3 hover:text-white hover:bg-blue hover:border-blue"
-            }`}
-          >
-            {added ? "✓ Added to Cart" : "Add to Cart"}
-          </button>
+          }`}
+        >
+          {!inStock ? "Out of Stock" : added ? "Go to Cart" : "Add to Cart"}
+        </button>
       </div>
     </div>
   );

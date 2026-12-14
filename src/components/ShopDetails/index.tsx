@@ -13,6 +13,7 @@ import { useAppDispatch } from "@/redux/store";
 import { addRecentlyViewed } from "@/redux/features/recently-viewed-slice";
 import { useRouter } from "next/navigation";
 import { useAddToCart } from "@/hooks/useAddToCart";
+import { toStoreItem } from "@/lib/helper/productHelpers";
 
 const ShopDetails = () => {
 
@@ -97,7 +98,6 @@ const ShopDetails = () => {
     [product?.images]
   );
 
-  // Add product to Recently Viewed after successful API loading.
 
 // Add product to Recently Viewed after successful API loading.
 useEffect(() => {
@@ -113,7 +113,6 @@ useEffect(() => {
     product.variants?.find((variant) => variant.isActive) ??
     product.variants?.[0];
 
-  // A valid variant ID is required for cart and checkout.
   if (!viewedVariant) return;
 
   const currentPrice = viewedVariant.price;
@@ -129,11 +128,13 @@ useEffect(() => {
   dispatch(
     addRecentlyViewed({
       id: product.id,
-      productVariantId: selectedVariant.id,
+      productVariantId: viewedVariant.id,
       title: product.name,
       price: originalPrice,
       discountedPrice: currentPrice,
       quantity: 1,
+      inStock:
+        viewedVariant.isActive && viewedVariant.stockQuantity > 0,
       imgs: {
         thumbnails: productImages,
         previews: productImages,

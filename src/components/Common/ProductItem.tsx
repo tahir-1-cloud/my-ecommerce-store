@@ -1,5 +1,4 @@
 "use client";
-import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
@@ -15,11 +14,12 @@ import {
   getPriceInfo,
   getProductImage,
   toStoreItem,
-  getProductVariant,
 } from "@/lib/helper/productHelpers";
 import { useAddToCart } from "@/hooks/useAddToCart";
+import { useCartModalContext } from "@/app/context/CartSidebarModalContext";
 
 const ProductItem = ({ item }: { item: Product }) => {
+  const { openCartModal } = useCartModalContext();
   const { openModal } = useModalContext();
   const dispatch = useDispatch<AppDispatch>();
   const { handleAddToCart, isInCart } = useAddToCart();
@@ -56,7 +56,14 @@ const ProductItem = ({ item }: { item: Product }) => {
   const handleProductDetails = () => {
     dispatch(updateproductDetails({ ...storeItem }));
   };
+const handleCartClick = () => {
+  if (added) {
+    openCartModal();
+    return;
+  }
 
+  handleAddToCart(storeItem);
+};
   
 
   return (
@@ -102,15 +109,15 @@ const ProductItem = ({ item }: { item: Product }) => {
 
           <button
             type="button"
-            onClick={() => handleAddToCart(toStoreItem(item))}
-            disabled={added}
+            onClick={handleCartClick}
+            // disabled={added}
             className={`inline-flex items-center justify-center w-full sm:w-44 h-11 rounded-md border text-sm font-medium whitespace-nowrap ease-out duration-200 ${
               added
-                ? "bg-[#16a34a] text-white border-[#16a34a] cursor-default"
+                ? "bg-[#16a34a] text-white border-[#16a34a] cursor-pointer"
                 : "text-dark bg-gray-1 border-gray-3 hover:text-white hover:bg-blue hover:border-blue"
             }`}
           >
-            {added ? "✓ Added to Cart" : "Add to Cart"}
+            {added ? "Go to Cart" : "Add to Cart"}
           </button>
 
           <button

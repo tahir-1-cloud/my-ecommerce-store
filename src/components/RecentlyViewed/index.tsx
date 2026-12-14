@@ -10,15 +10,19 @@ import {
   clearRecentlyViewed,
 } from "@/redux/features/recently-viewed-slice";
 import { useAddToCart } from "@/hooks/useAddToCart";
+import { useCartModalContext } from "@/app/context/CartSidebarModalContext";
+
 
 export const RecentlyViewed = () => {
+
+  const { openCartModal } = useCartModalContext();
   const dispatch = useAppDispatch();
   const { handleAddToCart, isInCart } = useAddToCart();
 
   const items = useAppSelector((state) => state.recentlyViewedReducer.items);
 
 
-  
+
   return (
     <>
       <Breadcrumb title={"Recently Viewed"} pages={["recently viewed"]} />
@@ -83,15 +87,35 @@ export const RecentlyViewed = () => {
 
               {/* Grid */}
               <div className="grid grid-cols-1 gap-x-7.5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {items.map((item) => {
-                  const image =
-                    item.imgs?.thumbnails?.[0] || item.imgs?.previews?.[0];
-                  const added = isInCart(item.id);
-                  const detailsHref = `/shop-details?id=${item.id}`;
-                  const hasDiscount =
-                    item.price != null &&
-                    item.discountedPrice != null &&
-                    item.price > item.discountedPrice;
+      
+
+               {items.map((item) => {
+                const image =
+                  item.imgs?.thumbnails?.[0] || item.imgs?.previews?.[0];
+
+                const added = isInCart(item.id);
+              const inStock = item.inStock;
+
+                const detailsHref = `/shop-details?id=${item.id}`;
+
+                const hasDiscount =
+                  item.price != null &&
+                  item.discountedPrice != null &&
+                  item.price > item.discountedPrice;
+
+                const handleCartClick = () => {
+                  if (!inStock) return;
+
+                  if (added) {
+                    openCartModal();
+                    return;
+                  }
+
+                  handleAddToCart({
+                    ...item,
+                    productVariantId: item.productVariantId,
+                  });
+                };
 
                   return (
                     <div key={item.id} className="group">
@@ -137,36 +161,39 @@ export const RecentlyViewed = () => {
 
                         {/* Add to cart: mobile par hamesha, desktop par hover par slide-up */}
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-4 duration-200 ease-out lg:translate-y-full lg:group-hover:translate-y-0">
-                          <button
-                            type="button"
-                           onClick={() =>
-                            handleAddToCart({
-                              ...item,
-                              productVariantId: item.productVariantId,
-                            })
-                          }
-                            disabled={added}
-                            className={`pointer-events-auto inline-flex h-11 w-full max-w-[220px] items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap shadow-1 duration-200 ease-out ${
-                              added
-                                ? "cursor-default bg-[#16a34a] text-white"
-                                : "bg-blue text-white hover:bg-blue-dark"
-                            }`}
-                          >
-                            {!added && (
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <path
-                                  d="M3 4h2l2.2 10.2a1.5 1.5 0 001.5 1.2h8.1a1.5 1.5 0 001.5-1.1L20 8H6.2"
-                                  stroke="currentColor"
-                                  strokeWidth="1.6"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                                <circle cx="9" cy="19.5" r="1.3" fill="currentColor" />
-                                <circle cx="17" cy="19.5" r="1.3" fill="currentColor" />
-                              </svg>
-                            )}
-                            {added ? "✓ Added to Cart" : "Add to Cart"}
-                          </button>
+                <button
+  type="button"
+  onClick={handleCartClick}
+  disabled={!inStock}
+  className={`pointer-events-auto inline-flex h-11 w-full max-w-[220px] items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap shadow-1 duration-200 ease-out ${
+    !inStock
+      ? "cursor-not-allowed bg-gray-3 text-gray-4"
+      : added
+        ? "cursor-pointer bg-[#16a34a] text-white"
+        : "bg-blue text-white hover:bg-blue-dark"
+  }`}
+>
+  {!inStock ? (
+    "Out of Stock"
+  ) : added ? (
+    "Go to Cart"
+  ) : (
+    <>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path
+          d="M3 4h2l2.2 10.2a1.5 1.5 0 001.5 1.2h8.1a1.5 1.5 0 001.5-1.1L20 8H6.2"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="9" cy="19.5" r="1.3" fill="currentColor" />
+        <circle cx="17" cy="19.5" r="1.3" fill="currentColor" />
+      </svg>
+      Add to Cart
+    </>
+  )}
+</button>
                         </div>
                       </div>
 

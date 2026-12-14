@@ -93,8 +93,7 @@ namespace Ecommerce.Infrastructure.Identity
             return await CreateAuthResponseAsync(user);
         }
 
-        public async Task<AuthResponse> LoginAsync(
-            LoginRequest request)
+        public async Task<AuthResponse> LoginAsync(LoginRequest request)
         {
             var email = request.Email.Trim().ToLowerInvariant();
 
@@ -174,8 +173,7 @@ namespace Ecommerce.Infrastructure.Identity
             await _dbContext.SaveChangesAsync();
         }
 
-        private async Task<AuthResponse> CreateAuthResponseAsync(
-            ApplicationUser user)
+        private async Task<AuthResponse> CreateAuthResponseAsync(ApplicationUser user)
         {
             var roles = await _userManager.GetRolesAsync(user);
 
