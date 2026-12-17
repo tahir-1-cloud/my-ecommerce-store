@@ -11,6 +11,12 @@ import { ApiError } from "@/lib/apierror";
 import { notify } from "@/lib/notify";
 import { authService, clearAuthSession } from "@/services/authService";
 import { customerService } from "@/services/customerService";
+import { reviewService } from "@/services/reviewService";
+import type {
+  EligibleReviewProduct,
+  ProductReview,
+  ReviewList,
+} from "@/types/review";
 
 import type {
   AddressType,
@@ -23,7 +29,7 @@ import type {
   CustomerOrderTracking,
 } from "@/types/customer";
 
-type AccountTab = "dashboard" | "orders" | "addresses" | "account-details";
+type AccountTab = "dashboard" | "orders" | "addresses" | "account-details" | "reviews";;
 
 const PAGE_SIZE = 10;
 
@@ -81,11 +87,10 @@ const getInitials = (name: string) => {
 
 const ICONS = {
   dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
-  orders:
-    "M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0",
-  address:
-    "M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0zM12 13a3 3 0 100-6 3 3 0 000 6z",
+  orders:"M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0",
+  address:"M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0zM12 13a3 3 0 100-6 3 3 0 000 6z",
   user: "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z",
+  reviews:"M12 2l3 6.5 7 .8-5.2 4.8 1.4 6.9L12 17.5 5.8 21l1.4-6.9L2 9.3l7-.8L12 2z",
   logout: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9",
   clock: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2",
   box: "M21 16V8l-9-5-9 5v8l9 5zM3.3 7L12 12l8.7-5M12 22V12",
@@ -325,6 +330,24 @@ function MyAccount() {
 
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
 
+
+  const [eligibleProducts, setEligibleProducts] = useState<EligibleReviewProduct[]>([]);
+
+  const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
+
+  const [reviewPage, setReviewPage] = useState(1);
+  const [reviewTotalPages, setReviewTotalPages] = useState(1);
+
+  const [isReviewsLoading, setIsReviewsLoading] = useState(false);
+  const [isReviewSubmitting, setIsReviewSubmitting] = useState(false);
+
+  const [selectedProductId, setSelectedProductId] = useState<number | "">("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewComment, setReviewComment] = useState("");
+
+  const [editingReviewId, setEditingReviewId] = useState<number | null>(null);
+
   const [selectedOrder, setSelectedOrder] =
     useState<CustomerOrderDetails | null>(null);
 
@@ -451,6 +474,100 @@ function MyAccount() {
     }
   }, [handleApiError]);
 
+  const loadReviews = useCallback(
+    async (page = 1) => {
+      setIsReviewsLoading(true);
+      setError("");
+
+      try {
+        const [eligibleResult, reviewsResult] = await Promise.all([
+          reviewService.getEligibleProducts(),
+          reviewService.getMyReviews(page, PAGE_SIZE),
+        ]);
+
+        setEligibleProducts(eligibleResult);
+        setMyReviews(reviewsResult.items);
+        setReviewPage(reviewsResult.page);
+        setReviewTotalPages(
+          Math.max(
+            1,
+            Math.ceil(reviewsResult.totalCount / reviewsResult.pageSize)
+          )
+        );
+      } catch (apiError) {
+        if (!handleApiError(apiError)) {
+          setError(getErrorMessage(apiError, "Unable to load your reviews."));
+        }
+      } finally {
+        setIsReviewsLoading(false);
+      }
+    },
+    [handleApiError]
+  );
+
+const resetReviewForm = () => {
+  setSelectedProductId("");
+  setReviewRating(5);
+  setReviewTitle("");
+  setReviewComment("");
+  setEditingReviewId(null);
+};
+
+const handleEditReview = (review: ProductReview) => {
+  setSelectedProductId(review.productId);
+  setReviewRating(review.rating);
+  setReviewTitle(review.title);
+  setReviewComment(review.comment);
+  setEditingReviewId(review.id);
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+const handleReviewSubmit = async (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
+
+  if (!selectedProductId) {
+    notify.error("Please select a product.");
+    return;
+  }
+
+  if (!reviewTitle.trim() || !reviewComment.trim()) {
+    notify.error("Please enter review title and comment.");
+    return;
+  }
+
+  setIsReviewSubmitting(true);
+
+  try {
+    await reviewService.submitReview({
+      productId: Number(selectedProductId),
+      rating: reviewRating,
+      title: reviewTitle.trim(),
+      comment: reviewComment.trim(),
+    });
+
+    notify.success(
+      editingReviewId
+        ? "Review resubmitted successfully."
+        : "Review submitted successfully."
+    );
+
+    resetReviewForm();
+    await loadReviews(reviewPage);
+  } catch (apiError) {
+    if (!handleApiError(apiError)) {
+      notify.error(
+        getErrorMessage(apiError, "Unable to submit your review.")
+      );
+    }
+  } finally {
+    setIsReviewSubmitting(false);
+  }
+};
+
+
   const handleTabChange = (tab: AccountTab) => {
     setActiveTab(tab);
     setError("");
@@ -468,6 +585,9 @@ function MyAccount() {
 
     if (tab === "account-details" && !profile) {
       void loadInitialData();
+    }
+    if (tab === "reviews") {
+      void loadReviews(1);
     }
   };
 
@@ -690,6 +810,7 @@ function MyAccount() {
     { id: "dashboard", label: "Dashboard", icon: "dashboard" },
     { id: "orders", label: "Orders", icon: "orders" },
     { id: "addresses", label: "Addresses", icon: "address" },
+    { id: "reviews", label: "My Reviews", icon: "reviews" },
     { id: "account-details", label: "Account details", icon: "user" },
   ];
 
@@ -831,6 +952,31 @@ function MyAccount() {
                   isSaving={isProfileSaving}
                 />
               )}
+            {activeTab === "reviews" && (
+              <ReviewsSection
+                eligibleProducts={eligibleProducts}
+                reviews={myReviews}
+                page={reviewPage}
+                totalPages={reviewTotalPages}
+                isLoading={isReviewsLoading}
+                isSubmitting={isReviewSubmitting}
+                selectedProductId={selectedProductId}
+                rating={reviewRating}
+                title={reviewTitle}
+                comment={reviewComment}
+                editingReviewId={editingReviewId}
+                onProductChange={setSelectedProductId}
+                onRatingChange={setReviewRating}
+                onTitleChange={setReviewTitle}
+                onCommentChange={setReviewComment}
+                onSubmit={handleReviewSubmit}
+                onEdit={handleEditReview}
+                onCancelEdit={resetReviewForm}
+                onPageChange={loadReviews}
+              />
+            )}
+
+
             </main>
           </div>
         </div>
@@ -888,6 +1034,347 @@ function MyAccount() {
         </Overlay>
       )}
     </>
+  );
+}
+
+/* ---------- Reviews Section ---------- */
+
+
+type ReviewsSectionProps = {
+  eligibleProducts: EligibleReviewProduct[];
+  reviews: ProductReview[];
+  page: number;
+  totalPages: number;
+  isLoading: boolean;
+  isSubmitting: boolean;
+  selectedProductId: number | "";
+  rating: number;
+  title: string;
+  comment: string;
+  editingReviewId: number | null;
+  onProductChange: (value: number | "") => void;
+  onRatingChange: (value: number) => void;
+  onTitleChange: (value: string) => void;
+  onCommentChange: (value: string) => void;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onEdit: (review: ProductReview) => void;
+  onCancelEdit: () => void;
+  onPageChange: (page: number) => void;
+};
+
+function ReviewsSection({
+  eligibleProducts,
+  reviews,
+  page,
+  totalPages,
+  isLoading,
+  isSubmitting,
+  selectedProductId,
+  rating,
+  title,
+  comment,
+  editingReviewId,
+  onProductChange,
+  onRatingChange,
+  onTitleChange,
+  onCommentChange,
+  onSubmit,
+  onEdit,
+  onCancelEdit,
+  onPageChange,
+}: ReviewsSectionProps) {
+  const getReviewStatus = (status: number) => {
+    switch (status) {
+      case 1:
+        return { label: "Pending", className: tones.amber };
+      case 2:
+        return { label: "Published", className: tones.green };
+      case 3:
+        return { label: "Rejected", className: tones.red };
+      default:
+        return { label: "Unknown", className: tones.blue };
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div>
+        <h2 className="text-xl font-semibold text-dark sm:text-2xl">
+          My Reviews
+        </h2>
+        <p className="mt-1 text-sm text-[#6B7280]">
+          Share your experience with products you have received.
+        </p>
+      </div>
+
+      {/* Review Form */}
+      <div className="rounded-xl border border-gray-3 p-5 sm:p-6">
+        <h3 className="mb-5 text-lg font-semibold text-dark">
+          {editingReviewId ? "Resubmit Your Review" : "Write a Review"}
+        </h3>
+
+        {eligibleProducts.length === 0 && !editingReviewId ? (
+          <div className="rounded-lg bg-[#F8F9FC] p-4 text-sm text-[#6B7280]">
+            You don't have any eligible products to review. You can review
+            products after their orders have been delivered.
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} className="space-y-5">
+            {/* Product */}
+            <div>
+              <label
+                htmlFor="review-product"
+                className="mb-2 block text-sm font-medium text-dark"
+              >
+                Select Product
+              </label>
+
+              <select
+                id="review-product"
+                value={selectedProductId}
+                onChange={(event) =>
+                  onProductChange(
+                    event.target.value ? Number(event.target.value) : ""
+                  )
+                }
+                disabled={!!editingReviewId || isSubmitting}
+                required
+                className={`${inputClass} disabled:cursor-not-allowed disabled:bg-gray-2`}
+              >
+                <option value="">Choose a product</option>
+
+                {eligibleProducts.map((product) => (
+                  <option key={product.productId} value={product.productId}>
+                    {product.productName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Rating */}
+            <div>
+              <label className="mb-2 block text-sm font-medium text-dark">
+                Your Rating
+              </label>
+
+              <div className="flex items-center gap-2">
+                {Array.from({ length: 5 }, (_, index) => {
+                  const star = index + 1;
+
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => onRatingChange(star)}
+                      aria-label={`Rate ${star} out of 5`}
+                      className="text-3xl leading-none disabled:cursor-not-allowed"
+                    >
+                      <span
+                        className={
+                          star <= rating
+                            ? "text-[#F59E0B]"
+                            : "text-[#D1D5DB]"
+                        }
+                      >
+                        ★
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <span className="ml-2 text-sm text-[#6B7280]">
+                  {rating}/5
+                </span>
+              </div>
+            </div>
+
+            {/* Title */}
+            <div>
+              <label
+                htmlFor="review-title"
+                className="mb-2 block text-sm font-medium text-dark"
+              >
+                Review Title
+              </label>
+
+              <input
+                id="review-title"
+                type="text"
+                value={title}
+                onChange={(event) => onTitleChange(event.target.value)}
+                placeholder="Summarize your experience"
+                maxLength={150}
+                required
+                disabled={isSubmitting}
+                className={inputClass}
+              />
+            </div>
+
+            {/* Comment */}
+            <div>
+              <label
+                htmlFor="review-comment"
+                className="mb-2 block text-sm font-medium text-dark"
+              >
+                Your Review
+              </label>
+
+              <textarea
+                id="review-comment"
+                value={comment}
+                onChange={(event) => onCommentChange(event.target.value)}
+                placeholder="Tell us about your experience with this product..."
+                rows={5}
+                maxLength={2000}
+                required
+                disabled={isSubmitting}
+                className="w-full rounded-lg border border-[#CBD2E0] bg-white px-4 py-3 text-base text-dark outline-none duration-200 placeholder:text-[#8A94A6] hover:border-[#9AA5BC] focus:border-blue focus:ring-4 focus:ring-[#DDE3FB] disabled:cursor-not-allowed disabled:opacity-60"
+              />
+
+              <p className="mt-1 text-right text-xs text-[#9CA3AF]">
+                {comment.length}/2000
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={isSubmitting || !selectedProductId}
+                className={btnPrimary}
+              >
+                {isSubmitting
+                  ? "Submitting..."
+                  : editingReviewId
+                    ? "Resubmit Review"
+                    : "Submit Review"}
+              </button>
+
+              {editingReviewId && (
+                <button
+                  type="button"
+                  onClick={onCancelEdit}
+                  disabled={isSubmitting}
+                  className={btnOutline}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Reviews List */}
+      <div>
+        <h3 className="mb-5 text-lg font-semibold text-dark">
+          Your Submitted Reviews
+        </h3>
+
+        {isLoading ? (
+          <Spinner />
+        ) : reviews.length === 0 ? (
+          <EmptyState
+            icon="reviews"
+            title="No reviews yet"
+            text="Your submitted product reviews will appear here."
+          />
+        ) : (
+          <div className="space-y-4">
+            {reviews.map((review) => {
+              const status = getReviewStatus(review.status);
+
+              return (
+                <div
+                  key={review.id}
+                  className="rounded-xl border border-gray-3 p-4 sm:p-5"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-dark">
+                        {review.productName}
+                      </h4>
+
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="text-lg tracking-wide text-[#F59E0B]">
+                          {"★".repeat(review.rating)}
+                          <span className="text-[#D1D5DB]">
+                            {"★".repeat(5 - review.rating)}
+                          </span>
+                        </span>
+
+                        <span className="text-xs text-[#6B7280]">
+                          {review.rating}/5
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
+                    >
+                      {status.label}
+                    </span>
+                  </div>
+
+                  <h5 className="mt-4 font-semibold text-dark">
+                    {review.title}
+                  </h5>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#4B5563]">
+                    {review.comment}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-3 pt-3">
+                    <span className="text-xs text-[#9CA3AF]">
+                      Submitted: {formatDate(review.createdAt)}
+                    </span>
+
+                    {review.status === 3 && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit(review)}
+                        className="text-sm font-semibold text-blue hover:underline"
+                      >
+                        Edit & Resubmit
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => onPageChange(page - 1)}
+                  disabled={page <= 1 || isLoading}
+                  className={btnOutline}
+                >
+                  Previous
+                </button>
+
+                <span className="text-sm text-[#6B7280]">
+                  Page {page} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => onPageChange(page + 1)}
+                  disabled={page >= totalPages || isLoading}
+                  className={btnOutline}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

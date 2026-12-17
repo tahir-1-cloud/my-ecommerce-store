@@ -199,3 +199,22 @@ input[type='search']::-webkit-search-results-decoration {
 .range-slider__range {
   @apply !bg-blue;
 }
+
+.reviews-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #4f46e5 #e2e8f0;
+}
+
+.reviews-scroll::-webkit-scrollbar {
+  height: 10px;
+}
+
+.reviews-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 9999px;
+}
+
+.reviews-scroll::-webkit-scrollbar-thumb {
+  background: #4f46e5;
+  border-radius: 9999px;
+}

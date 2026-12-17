@@ -36,6 +36,9 @@ public class EcommerceDbContext
     public DbSet<OrderAddress> OrderAddresses => Set<OrderAddress>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
 
+    // Reviews
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
+
     // Payments
     public DbSet<Payment> Payments => Set<Payment>();
 
@@ -190,6 +193,38 @@ public class EcommerceDbContext
 
         builder.Entity<RefreshToken>()
             .HasIndex(x => x.UserId);
+
+        // Product Review
+        builder.Entity<ProductReview>()
+        .HasKey(x => x.Id);
+        builder.Entity<ProductReview>()
+            .HasIndex(x => new
+            {
+                x.UserId,
+                x.ProductId
+            })
+            .IsUnique();
+
+        builder.Entity<ProductReview>()
+            .Property(x => x.Title)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        builder.Entity<ProductReview>()
+            .Property(x => x.Comment)
+            .HasMaxLength(2000)
+            .IsRequired();
+
+        builder.Entity<ProductReview>()
+            .Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(50);
+
+        builder.Entity<ProductReview>()
+            .HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     public override Task<int> SaveChangesAsync(

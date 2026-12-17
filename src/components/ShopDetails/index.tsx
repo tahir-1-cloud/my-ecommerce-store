@@ -13,7 +13,11 @@ import { useAppDispatch } from "@/redux/store";
 import { addRecentlyViewed } from "@/redux/features/recently-viewed-slice";
 import { useRouter } from "next/navigation";
 import { useAddToCart } from "@/hooks/useAddToCart";
-import { toStoreItem } from "@/lib/helper/productHelpers";
+import type {
+  ProductReview,
+  ProductReviewSummary,
+} from "@/types/review";
+import { reviewService } from "@/services/reviewService";
 
 const ShopDetails = () => {
 
@@ -32,6 +36,15 @@ const ShopDetails = () => {
   );
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState("tabOne");
+  const [reviewSummary, setReviewSummary] =useState<ProductReviewSummary | null>(null);
+
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState("");
+  const [reviewPage, setReviewPage] = useState(1);
+  const [reviewRefresh, setReviewRefresh] = useState(0);
+
+  const REVIEW_PAGE_SIZE = 10;
+
 
   // Fetch product using ID from the URL.
   useEffect(() => {
@@ -97,6 +110,48 @@ const ShopDetails = () => {
       ),
     [product?.images]
   );
+
+// Fetch published reviews for the current product.
+useEffect(() => {
+  if (!product?.id) return;
+
+  let isMounted = true;
+
+  const fetchReviews = async () => {
+    try {
+      setReviewsLoading(true);
+      setReviewsError("");
+
+      const response = await reviewService.getProductReviews(
+        product.id,
+        reviewPage,
+        REVIEW_PAGE_SIZE
+      );
+
+      if (isMounted) {
+        setReviewSummary(response);
+      }
+    } catch (err) {
+      if (isMounted) {
+        setReviewsError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load product reviews."
+        );
+      }
+    } finally {
+      if (isMounted) {
+        setReviewsLoading(false);
+      }
+    }
+  };
+
+  fetchReviews();
+
+  return () => {
+    isMounted = false;
+  };
+}, [product?.id, reviewPage,reviewRefresh]);
 
 
 // Add product to Recently Viewed after successful API loading.
@@ -669,18 +724,308 @@ const handleProceedToCheckout = () => {
             </div>
           )}
 
-          {/* Reviews */}
-          {activeTab === "tabThree" && (
-            <div className="mt-12.5 rounded-xl bg-white p-6 shadow-1">
-              <h2 className="mb-3 font-medium text-2xl text-dark">
-                Product Reviews
-              </h2>
+     
+    
+{/* Reviews */}
+{activeTab === "tabThree" && (
+  <div className="mt-10 overflow-hidden rounded-2xl border border-gray-3 bg-white">
 
-              <p className="text-dark-4">
-                Reviews are not available yet.
+    {/* Section Header */}
+    <div className="border-b border-gray-3 px-5 py-6 sm:px-8">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-dark">
+            Customer Reviews
+          </h2>
+          <p className="mt-1 text-sm text-dark-4">
+            Honest opinions from customers who purchased this product.
+          </p>
+        </div>
+
+        {reviewSummary && reviewSummary.totalReviews > 0 && (
+          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-gray-1 px-3 py-2">
+            <span className="text-[#F59E0B]">★</span>
+            <span className="text-sm font-semibold text-dark">
+              {reviewSummary.averageRating.toFixed(1)}
+            </span>
+            <span className="text-xs text-dark-4">
+              ({reviewSummary.totalReviews} reviews)
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <div className="p-5 sm:p-8">
+
+      {/* Loading */}
+      {reviewsLoading ? (
+        <div className="flex min-h-[260px] flex-col items-center justify-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-gray-3 border-t-blue" />
+          <p className="mt-4 text-sm text-dark-4">
+            Loading customer reviews...
+          </p>
+        </div>
+      ) : reviewsError ? (
+        /* Error */
+        <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-2xl text-red-500">
+            !
+          </div>
+
+          <h3 className="mt-4 font-semibold text-dark">
+            Unable to load reviews
+          </h3>
+
+          <p className="mt-2 max-w-sm text-sm text-dark-4">
+            {reviewsError}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setReviewRefresh((value) => value + 1)}
+            className="mt-5 rounded-full bg-dark px-6 py-2.5 text-sm font-medium text-white transition hover:bg-blue"
+          >
+            Try Again
+          </button>
+        </div>
+      ) : !reviewSummary || reviewSummary.totalReviews === 0 ? (
+        /* Empty State */
+        <div className="flex min-h-[280px] flex-col items-center justify-center px-4 text-center">
+
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gray-1">
+            <svg
+              width="38"
+              height="38"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              className="text-gray-4"
+              aria-hidden="true"
+            >
+              <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+            </svg>
+          </div>
+
+          <h3 className="mt-5 text-xl font-semibold text-dark">
+            No Reviews Yet
+          </h3>
+
+          <p className="mt-2 max-w-md text-sm leading-6 text-dark-4">
+            Be the first to share your experience with this product.
+            Customer reviews will appear here after they are published.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Rating Overview */}
+          <div className="mb-9 grid grid-cols-1 gap-6 rounded-2xl bg-gray-1 p-5 sm:grid-cols-[180px_1fr] sm:items-center sm:p-7">
+
+            <div className="text-center sm:border-r sm:border-gray-3 sm:pr-6">
+              <p className="text-sm font-medium text-dark-4">
+                Overall Rating
+              </p>
+
+              <h3 className="mt-2 text-5xl font-bold tracking-tight text-dark">
+                {reviewSummary.averageRating.toFixed(1)}
+              </h3>
+
+              <div
+                className="mt-3 flex justify-center gap-1"
+                aria-label={`${reviewSummary.averageRating.toFixed(1)} out of 5 stars`}
+              >
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <span
+                    key={index}
+                    className={`text-2xl ${
+                      index < Math.round(reviewSummary.averageRating)
+                        ? "text-[#F5A623]"
+                        : "text-gray-3"
+                    }`}
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+
+              <p className="mt-2 text-sm text-dark-4">
+                Based on {reviewSummary.totalReviews}{" "}
+                {reviewSummary.totalReviews === 1 ? "review" : "reviews"}
               </p>
             </div>
+
+            <div className="text-center sm:pl-5 sm:text-left">
+              <h3 className="text-lg font-semibold text-dark">
+                What customers are saying
+              </h3>
+
+              <p className="mt-2 max-w-lg text-sm leading-7 text-dark-4">
+                Explore feedback from customers who have purchased and
+                experienced this product. Their reviews can help you
+                make a more informed decision.
+              </p>
+
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-green/20 bg-white px-3 py-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green text-xs text-white">
+                  ✓
+                </span>
+                <span className="text-xs font-medium text-dark">
+                  Reviews from verified purchases
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Reviews Heading */}
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-semibold text-dark">
+                Customer Feedback
+              </h3>
+              <p className="mt-1 text-xs text-dark-4">
+                Showing customer experiences for this product
+              </p>
+            </div>
+
+            <span className="rounded-full bg-gray-1 px-3 py-1.5 text-xs font-medium text-dark-4">
+              {reviewSummary.reviews.length} shown
+            </span>
+          </div>
+
+          {/* Review Cards */}
+          <div className="space-y-4">
+            {reviewSummary.reviews.map((review: ProductReview) => (
+              <article
+                key={review.id}
+                className="rounded-xl border border-gray-3 p-5 transition duration-200 hover:border-gray-4 hover:shadow-sm sm:p-6"
+              >
+                {/* Customer Information */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+
+                  <div className="flex items-center gap-3">
+                    {/* Customer Avatar */}
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-1 text-sm font-semibold uppercase text-dark">
+                      {review.customerName?.trim()?.charAt(0) || "C"}
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold text-dark">
+                        {review.customerName}
+                      </h4>
+
+                      <p className="mt-1 text-xs text-dark-4">
+                        {new Date(review.createdAt).toLocaleDateString(
+                          "en-GB",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          }
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Rating */}
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <span
+                        key={index}
+                        className={`text-lg ${
+                          index < review.rating
+                            ? "text-[#F5A623]"
+                            : "text-gray-3"
+                        }`}
+                      >
+                        ★
+                      </span>
+                    ))}
+
+                    <span className="ml-1 text-xs font-semibold text-dark">
+                      {review.rating}.0
+                    </span>
+                  </div>
+                </div>
+
+                {/* Verified Purchase */}
+                {review.isVerifiedPurchase && (
+                  <div className="mt-4">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-green/10 px-3 py-1.5 text-xs font-medium text-green">
+                      <span>✓</span>
+                      Verified Purchase
+                    </span>
+                  </div>
+                )}
+
+                {/* Review Content */}
+                <div className="mt-4">
+                  <h5 className="text-base font-semibold text-dark">
+                    {review.title}
+                  </h5>
+
+                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-dark-4">
+                    {review.comment}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {Math.ceil(
+            reviewSummary.totalReviews / REVIEW_PAGE_SIZE
+          ) > 1 && (
+            <div className="mt-8 flex flex-col gap-4 border-t border-gray-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
+
+              <p className="text-sm text-dark-4">
+                Page{" "}
+                <span className="font-semibold text-dark">
+                  {reviewPage}
+                </span>{" "}
+                of{" "}
+                <span className="font-semibold text-dark">
+                  {Math.ceil(
+                    reviewSummary.totalReviews / REVIEW_PAGE_SIZE
+                  )}
+                </span>
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={reviewPage <= 1 || reviewsLoading}
+                  onClick={() => setReviewPage((page) => page - 1)}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full border border-gray-3 px-5 py-2.5 text-sm font-medium text-dark transition hover:border-dark hover:bg-gray-1 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                >
+                  <span>←</span>
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    reviewPage >=
+                      Math.ceil(
+                        reviewSummary.totalReviews / REVIEW_PAGE_SIZE
+                      ) || reviewsLoading
+                  }
+                  onClick={() => setReviewPage((page) => page + 1)}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full bg-dark px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                >
+                  Next
+                  <span>→</span>
+                </button>
+              </div>
+            </div>
           )}
+        </>
+      )}
+    </div>
+  </div>
+)}
+
+
         </div>
       </section>
 
